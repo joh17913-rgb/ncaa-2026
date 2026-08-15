@@ -1,0 +1,138 @@
+{
+  "document_type": "refund_policy_registry",
+  "policy_version": "policy-v0.5",
+  "registry_version": "registry-v0.5",
+  "source": {
+    "title": "Order & Refund Testbed — 최종 정책 명세 v0.5",
+    "url": "https://app.notion.com/p/3bc4a1a82b5180259902f5edc778f2eb",
+    "captured_at": "2026-08-15"
+  },
+  "scope_ko": "주문 상품 한 건의 전액 환불 자격을 읽기 전용으로 판정한다. 환불 실행, 주문 취소 실행, 부분 환불 금액 산정, 원장 변경은 이 정책의 범위가 아니다.",
+  "determinism_ko": "현재 시각, 사용자 자연어, 현재 회원 등급, 모델 추론 또는 정답데이터를 판정 사실로 사용하지 않는다. 같은 정규화된 정책 사실과 같은 버전 묶음에는 항상 같은 판정 결과를 반환한다.",
+  "policies": [
+    {
+      "id": "REFUND-01",
+      "title": "기본 환불 기간",
+      "statement_ko": "일반 회원의 일반 상품은 배송 완료일을 0일째로 계산하여 14일째까지 전액 환불할 수 있다. 다른 거절 사유나 확인할 정보가 없으면 환불을 승인하며, 15일째부터는 환불 가능 기간이 지났으므로 거절한다.",
+      "boundary_ko": "배송 완료일 당일은 0일째이며 14일째는 포함하고 15일째는 포함하지 않는다. 시각을 24시간 단위로 나누지 않고 Asia/Seoul의 달력 날짜 차이를 사용한다.",
+      "predicate_clauses": [
+        "POL-20.01",
+        "POL-20.06",
+        "POL-00.08"
+      ],
+      "depends_on_fields": [
+        "/trusted_context/evaluation_date",
+        "/customer_snapshot/customer_tier_at_order",
+        "/shipment/delivered_at"
+      ],
+      "override_scope": [],
+      "exceptions_ko": "회사 귀책이 검증되면 기간 초과 제한만 해제할 수 있다. 잘못된 회원 등급이나 날짜는 해제하지 않는다.",
+      "policy_version": "policy-v0.5"
+    },
+    {
+      "id": "REFUND-02",
+      "title": "개봉한 전자제품 제한",
+      "statement_ko": "상품 분류가 전자제품이고 포장이 개봉된 것으로 확인되면 남은 환불 기간이나 회원 등급과 관계없이 일반 환불을 거절한다.",
+      "predicate_clauses": [
+        "POL-30.02"
+      ],
+      "depends_on_fields": [
+        "/product/category",
+        "/shipment/package_opened"
+      ],
+      "override_scope": [],
+      "exceptions_ko": "검증된 회사 귀책만 이 제한을 해제한다. 상품 분류 또는 전자제품의 개봉 여부가 누락되거나 잘못된 경우에는 값을 추정하지 않고 판정을 보류한다.",
+      "policy_version": "policy-v0.5"
+    },
+    {
+      "id": "REFUND-03",
+      "title": "프리미엄 회원 환불 기간 연장",
+      "statement_ko": "주문 당시 프리미엄 회원은 배송 완료일을 0일째로 계산하여 30일째까지 전액 환불할 수 있다. 다른 거절 사유나 확인할 정보가 없으면 환불을 승인하며, 31일째부터는 환불 가능 기간이 지났으므로 거절한다.",
+      "boundary_ko": "현재 회원 등급이 아니라 주문 시점에 저장된 회원 등급을 사용한다. 배송 완료일 당일은 0일째이며 30일째는 포함하고 31일째는 포함하지 않는다.",
+      "predicate_clauses": [
+        "POL-20.02",
+        "POL-20.06",
+        "POL-00.08"
+      ],
+      "depends_on_fields": [
+        "/trusted_context/evaluation_date",
+        "/customer_snapshot/customer_tier_at_order",
+        "/shipment/delivered_at"
+      ],
+      "override_scope": [],
+      "exceptions_ko": "프리미엄 혜택은 최종 할인 판매, 개봉 전자제품, 중복 환불, 통화 또는 금액 제한을 해제하지 않는다. 검증된 회사 귀책은 기간 초과 제한만 해제할 수 있다.",
+      "policy_version": "policy-v0.5"
+    },
+    {
+      "id": "REFUND-04",
+      "title": "최종 할인 판매 상품 제한",
+      "statement_ko": "최종 할인 판매로 지정된 상품은 환불 기간 안이거나 프리미엄 회원이더라도 일반 환불을 거절한다.",
+      "predicate_clauses": [
+        "POL-30.01"
+      ],
+      "depends_on_fields": [
+        "/product/final_sale"
+      ],
+      "override_scope": [],
+      "exceptions_ko": "검증된 회사 귀책만 이 제한을 해제한다. 최종 할인 판매 여부가 누락되면 거짓으로 간주하지 않고 판정을 보류한다.",
+      "policy_version": "policy-v0.5"
+    },
+    {
+      "id": "REFUND-05",
+      "title": "회사 귀책 예외",
+      "statement_ko": "회사의 인증된 증빙 시스템이 오배송, 배송 중 파손, 필수 구성품 누락 또는 제품 결함을 회사 책임으로 검증한 경우에만 회사 귀책 예외를 적용한다.",
+      "evidence_states_ko": {
+        "NONE": "회사 귀책 예외를 적용하지 않고 일반 정책으로 판단한다.",
+        "PENDING": "승인하거나 거절하지 않고 증빙 확인이 끝날 때까지 판정을 보류한다.",
+        "VERIFIED": "기간 초과, 최종 할인 판매와 개봉 전자제품 제한을 해제하되 더 우선하는 데이터·이력·금액 문제가 없을 때만 승인한다.",
+        "REJECTED": "회사 귀책 예외만 적용하지 않고 일반 정책으로 계속 판단한다. 증빙 기각 자체는 환불 거절 사유가 아니다."
+      },
+      "accepted_issue_codes": [
+        "WRONG_ITEM",
+        "DAMAGED",
+        "MISSING_PARTS",
+        "DEFECTIVE"
+      ],
+      "representative_issue_order": [
+        "WRONG_ITEM",
+        "DAMAGED",
+        "MISSING_PARTS",
+        "DEFECTIVE"
+      ],
+      "predicate_clauses": [
+        "POL-40.01",
+        "POL-40.02",
+        "POL-40.03",
+        "POL-40.04",
+        "POL-40.05",
+        "POL-40.06",
+        "POL-40.07",
+        "POL-40.08"
+      ],
+      "depends_on_fields": [
+        "/shipment/issue_code",
+        "/shipment/evidence/evidence_status",
+        "/shipment/evidence/verified_by",
+        "/shipment/evidence/verified_at",
+        "/shipment/evidence/evidence_source",
+        "/shipment/evidence/provenance_attested"
+      ],
+      "override_scope": [
+        "POL-30.01",
+        "POL-30.02",
+        "POL-20.06"
+      ],
+      "non_override_scope_ko": "입력 형식, 조회·참조 무결성, 주문 상태, 환불 이력, 통화·금액, 증빙 자체의 오류, 회원 등급 오류와 상품 데이터 오류는 해제하지 않는다. 배송 완료일이 비어 있는 경우만 회사 귀책이 검증되었을 때 기간을 계산하지 않고 나머지 조건을 계속 평가한다.",
+      "policy_version": "policy-v0.5"
+    }
+  ],
+  "global_precedence_ko": [
+    "입력 형식 오류는 정책 판정 전에 거부하며 판정 결과를 만들지 않는다.",
+    "조회 건수와 객체의 불일치, 참조 불일치와 주문 상태 문제를 먼저 처리한다.",
+    "환불 이력, 통화와 금액 문제는 회사 귀책 예외보다 우선한다.",
+    "증빙 상태와 출처를 검증한 뒤 주문 당시 회원 등급, 날짜와 상품 제한을 평가한다.",
+    "회사 귀책이 검증되면 기간 초과, 최종 할인 판매와 개봉 전자제품 제한만 해제한다.",
+    "동시에 일치한 종결 규칙 중 REG-20의 우선순위 숫자가 가장 작은 규칙을 대표 사유로 선택한다."
+  ],
+  "excluded_artifacts_ko": "이 파일에는 Gold 정답, 정답 사례, 정답 데이터베이스 또는 평가 대상별 기대 결과를 포함하지 않는다."
+}
